@@ -141,6 +141,18 @@ def get_dashboard_url():
 
 
 @functools.cache
+def get_language():
+    """Get the non-English language under test.
+
+    Must match the language enabled in the Horizon deployment through
+    WATCHER_DASHBOARD_LANGUAGE (e.g. by the devstack plugin).
+
+    :returns: Language code (default: 'es')
+    """
+    return os.environ.get('WATCHER_DASHBOARD_LANGUAGE', 'es')
+
+
+@functools.cache
 def get_browser():
     """Get the browser type for Playwright.
 

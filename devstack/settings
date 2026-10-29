@@ -2,3 +2,6 @@
 
 # Enable Watcher dashboard services
 enable_service watcher-dashboard
+
+# Optional: non-English language code to enable in Horizon (e.g. "es")
+WATCHER_DASHBOARD_LANGUAGE=${WATCHER_DASHBOARD_LANGUAGE:-""}

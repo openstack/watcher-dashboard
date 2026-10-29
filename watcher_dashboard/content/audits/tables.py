@@ -100,7 +100,21 @@ class ArchiveAudits(horizon.tables.DeleteAction):
 
 
 class CancelAudits(horizon.tables.BatchAction):
-    name = _("Cancel")
+    # NOTE(chandankumar): ``name`` is the action's identifier and
+    # is never shown to the user; ``verbose_name`` is the
+    # string displayed on screen.
+    # Panels and tabs keep those two roles in separate attributes: a
+    # ``slug`` holding the identifier (the URL segment for a panel, the
+    # HTML element id for a tab) and a ``name`` holding the displayed
+    # string, which is why ``name = _("...")`` is correct there.
+    # Actions have no ``slug``, so ``name`` is the identifier: Horizon
+    # registers the action under it and submits it back as
+    # ``{{ table.name }}__{{ action.name }}``, so it must stay a plain
+    # untranslated string. Translating it registered the action as
+    # "Cancel" but rendered it as "Cancelar" in Spanish, so the lookup
+    # raised a KeyError and the Audits page returned HTTP 500
+    # (LP #2167806).
+    name = "cancel_audit"
     verbose_name = _("Cancel Audits")
     policy_rules = (("infra-optim", "audit:update"),)
 

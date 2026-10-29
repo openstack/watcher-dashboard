@@ -44,8 +44,11 @@ Basic Usage
    # Source OpenStack credentials first
    source ~/repos/devstack/openrc admin admin
 
-   # Default: WebKit, headless — run all integration tests
-   tox -e integration-playwright -- integration
+   # Default: WebKit, headless — run integration tests excluding i18n
+   tox -e integration-playwright
+
+   # Run only i18n tests against a deployment with Spanish enabled
+   WATCHER_DASHBOARD_LANGUAGE=es tox -e integration-playwright-i18n
 
    # Run a specific test module (stestr regex)
    tox -e integration-playwright -- test_playwright_audit_workflow
@@ -54,7 +57,11 @@ Basic Usage
    tox -e integration-playwright -- watcher_dashboard.test.integration.test_playwright_audit_workflow.AuditWorkflowTests.test_launch_audit_and_verify_action_plan
 
    # Run tests matching a pattern
-   tox -e integration-playwright -- "test_audit"
+   tox -e integration-playwright -- --exclude-regex test_playwright_i18n "test_audit"
+
+Arguments after ``--`` replace the default test selection. Include
+``--exclude-regex test_playwright_i18n`` when using a broader filter to keep
+i18n tests excluded.
 
 Recording Modes
 ---------------

@@ -9,6 +9,22 @@ function install_watcher_dashboard {
 function configure_watcher_dashboard {
     cp -a ${WATCHER_DASHBOARD_DIR}/watcher_dashboard/local/enabled/* ${DEST}/horizon/openstack_dashboard/local/enabled/
     cp -a ${WATCHER_DASHBOARD_DIR}/watcher_dashboard/conf/* ${DEST}/horizon/openstack_dashboard/conf/
+
+    # Single non-English language code to enable in Horizon,
+    # e.g. WATCHER_DASHBOARD_LANGUAGE="es"
+    if [[ -n "${WATCHER_DASHBOARD_LANGUAGE:-}" ]]; then
+        if ! $PYTHON -c "import sys; from django.conf.locale import LANG_INFO; sys.exit(0 if '${WATCHER_DASHBOARD_LANGUAGE}' in LANG_INFO else 1)"; then
+            die $LINENO "WATCHER_DASHBOARD_LANGUAGE '${WATCHER_DASHBOARD_LANGUAGE}' is not a language known to Django"
+        fi
+        cat > ${DEST}/horizon/openstack_dashboard/local/local_settings.d/_99_watcher_dashboard_languages.py <<EOF
+from django.conf.locale import LANG_INFO
+
+LANGUAGES = (
+    ('en', 'English'),
+    ("${WATCHER_DASHBOARD_LANGUAGE}", LANG_INFO["${WATCHER_DASHBOARD_LANGUAGE}"]['name_local']),
+)
+EOF
+    fi
 }
 
 function init_watcher_dashboard {
@@ -45,6 +61,7 @@ if is_service_enabled watcher-dashboard; then
     if [[ "$1" == "unstack"  ]]; then
         rm -f ${DEST}/horizon/openstack_dashboard/local/enabled/_310*
         rm -f ${DEST}/horizon/openstack_dashboard/conf/watcher*
+        rm -f ${DEST}/horizon/openstack_dashboard/local/local_settings.d/_99_watcher_dashboard_languages.py
 
     fi
 

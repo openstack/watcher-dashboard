@@ -41,6 +41,18 @@
     vars:
       tox_envlist: translations
 
+- job:
+    name: watcher-dashboard-integration-tests-playwright-i18n
+    description: |
+      Run the i18n-tagged Playwright integration tests against a devstack
+      deployment configured with a non-English language through
+      WATCHER_DASHBOARD_LANGUAGE.
+    parent: watcher-dashboard-integration-tests-playwright
+    vars:
+      devstack_localrc:
+        WATCHER_DASHBOARD_LANGUAGE: "es"
+      tox_envlist: integration-playwright-i18n
+
 - project:
     templates:
       - check-requirements
@@ -52,6 +64,7 @@
     check:
       jobs:
         - watcher-dashboard-integration-tests-playwright
+        - watcher-dashboard-integration-tests-playwright-i18n
     gate:
       jobs:
         - watcher-dashboard-integration-tests-playwright

@@ -1,0 +1,5 @@
+fixes:
+  - |
+    The Audits page no longer fails to load with an internal server error
+    (HTTP 500) when the dashboard is used in a non-English language
+    (LP #2167806).
