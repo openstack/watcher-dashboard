@@ -51,6 +51,7 @@ class PlaywrightFixture(fixtures.Fixture):
         self.browser = None
         self.context = None
         self.page = None
+        self.test_failed = True
 
     def _setUp(self):
         # 1. Start Playwright
@@ -105,6 +106,9 @@ class PlaywrightFixture(fixtures.Fixture):
         # 5. Create Page
         self.page = self.context.new_page()
 
+        # 6. Clear the Setup Failure Flag (only test failures keep artifacts)
+        self.test_failed = False
+
     def _get_video_dir(self):
         """Return the video recording directory, or None if disabled."""
         if config.get_video_mode() == 'off':
@@ -113,37 +117,43 @@ class PlaywrightFixture(fixtures.Fixture):
         os.makedirs(video_dir, exist_ok=True)
         return video_dir
 
+    def _should_keep_artifact(self, mode):
+        """Return whether artifacts in this mode are kept for this test."""
+        return mode == 'on' or (
+            mode == 'retain-on-failure' and self.test_failed
+        )
+
     def _close_context_and_finalize_artifacts(self):
         """Close context and save artifacts with human-readable names.
 
-        All artifacts (traces, videos) are kept unconditionally because
-        fixtures don't easily know the test's pass/fail status. To delete
-        on success, hook into testtools.TestCase.addOnException.
+        All artifacts (traces, videos) are kept when their mode is 'on'
+        and, for 'retain-on-failure', only when the test failed. The
+        outcome is recorded by PlaywrightTestCase._record_test_failure.
         """
+        safe_name = re.sub(
+            r'[^A-Za-z0-9_.-]+', '_', self.test_name or str(id(self))
+        )
         trace_mode = config.get_trace_mode()
         if trace_mode != 'off':
-            trace_dir = config.get_trace_dir()
-            os.makedirs(trace_dir, exist_ok=True)
-            safe_name = re.sub(
-                r'[^A-Za-z0-9_.-]+', '_', self.test_name or str(id(self))
-            )
-            trace_path = os.path.join(trace_dir, f"trace_{safe_name}.zip")
+            trace_path = None
+            if self._should_keep_artifact(trace_mode):
+                trace_dir = config.get_trace_dir()
+                os.makedirs(trace_dir, exist_ok=True)
+                trace_path = os.path.join(trace_dir, f"trace_{safe_name}.zip")
             try:
                 self.context.tracing.stop(path=trace_path)
-            except (OSError, AttributeError) as e:
+            except (OSError, sync_api.Error, AttributeError) as e:
                 LOG.warning("Failed to save trace: %s", e)
 
         self.context.close()
 
-        if self.page.video:
-            safe_name = re.sub(
-                r'[^A-Za-z0-9_.-]+', '_', self.test_name or str(id(self))
-            )
-            video_dir = config.get_video_dir()
-            video_path = os.path.join(video_dir, f"video_{safe_name}.webm")
-            self.page.video.save_as(video_path)
+        if self.page is not None and self.page.video:
+            if self._should_keep_artifact(config.get_video_mode()):
+                video_dir = config.get_video_dir()
+                video_path = os.path.join(video_dir, f"video_{safe_name}.webm")
+                self.page.video.save_as(video_path)
+                LOG.info("Video saved to: %s", video_path)
             self.page.video.delete()
-            LOG.info("Video saved to: %s", video_path)
 
 
 class WatcherClientFixture(fixtures.Fixture):
@@ -210,6 +220,10 @@ class PlaywrightTestCase(base.BaseTestCase):
                 test_name=self.id(),
             )
         )
+
+        # Notify the fixture when the test fails so it keeps the artifacts
+        self.addOnException(self._record_test_failure)
+
         self.page = self.pw_fixture.page
 
         # Ensure screenshot dir exists
@@ -223,6 +237,17 @@ class PlaywrightTestCase(base.BaseTestCase):
 
         if self.auto_login:
             self.login()
+
+    def _record_test_failure(self, exc_info):
+        """Mark the fixture failed so cleanup retains the artifacts.
+
+        testtools calls exception handlers before the outcome is reported
+        and before cleanups run, so the fixture sees this in time. Handlers
+        fire for skips too, which are not failures; Horizon's integration
+        tests filter them the same way.
+        """
+        if not issubclass(exc_info[0], self.skipException):
+            self.pw_fixture.test_failed = True
 
     def login(self):
         """Log in to the Dashboard. Uses auth reuse if configured."""
